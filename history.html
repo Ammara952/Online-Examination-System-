@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Result History | Smart Exam Pro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="bg-light">
+
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 col-lg-2 sidebar px-0 position-fixed">
+                <div class="px-4 mb-4">
+                    <a class="navbar-brand fs-4" href="index.html">
+                        <i class="fas fa-graduation-cap me-2 text-primary"></i>SMART EXAM
+                    </a>
+                </div>
+                <nav class="nav flex-column">
+                    <a class="sidebar-link" href="student-dashboard.html"><i class="fas fa-th-large"></i>Dashboard</a>
+                    <a class="sidebar-link" href="student-dashboard.html#available"><i
+                            class="fas fa-file-alt"></i>Available Exams</a>
+                    <a class="sidebar-link" href="leaderboard.html"><i class="fas fa-trophy"></i>Leaderboard</a>
+                    <a class="sidebar-link active" href="history.html"><i class="fas fa-history"></i>Result History</a>
+                    <a class="sidebar-link" href="profile.html"><i class="fas fa-user-circle"></i>Profile Settings</a>
+                    <hr class="mx-3">
+                    <a class="sidebar-link text-danger" href="javascript:void(0)" onclick="auth.logout()"><i
+                            class="fas fa-sign-out-alt"></i>Logout</a>
+                </nav>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-md-9 col-lg-10 ms-auto p-4 p-lg-5">
+                <div class="d-flex justify-content-between align-items-center mb-5">
+                    <h2 class="fw-bold mb-0">Your Result History</h2>
+                    <button class="btn btn-outline-primary" onclick="window.print()"><i
+                            class="fas fa-download me-2"></i> Export All</button>
+                </div>
+
+                <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="bg-white">
+                                <tr class="text-muted small">
+                                    <th class="ps-4 py-3">EXAM NAME</th>
+                                    <th class="py-3">DATE</th>
+                                    <th class="py-3">SCORE</th>
+                                    <th class="py-3">PERCENTAGE</th>
+                                    <th class="py-3">STATUS</th>
+                                    <th class="py-3 text-end pe-4">ACTION</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyBody">
+                                <!-- History rows go here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="noHistory" class="text-center py-5 d-none">
+                    <div class="bg-white d-inline-block p-5 rounded-5 shadow-sm">
+                        <i class="fas fa-history fa-4x text-light mb-4"></i>
+                        <h4 class="fw-bold">No Records Found</h4>
+                        <p class="text-muted">You haven't attempted any exams yet.</p>
+                        <a href="student-dashboard.html" class="btn btn-primary mt-2">Take an Exam</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        auth.checkAccess('student');
+        const session = auth.getSession();
+
+        const results = JSON.parse(localStorage.getItem('exam_system_results')) || [];
+        const studentResults = results.filter(r => r.username === session.username);
+
+        const body = document.getElementById('historyBody');
+        const empty = document.getElementById('noHistory');
+
+        if (studentResults.length === 0) {
+            empty.classList.remove('d-none');
+        } else {
+            body.innerHTML = studentResults.map(res => `
+                <tr class="animate-fade-in">
+                    <td class="ps-4">
+                        <div class="fw-bold text-dark">${res.examTitle}</div>
+                        <div class="text-muted x-small" style="font-size: 0.7rem;">ID: ${res.id}</div>
+                    </td>
+                    <td>${new Date(res.date).toLocaleDateString()}</td>
+                    <td>${res.score}/${res.total}</td>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <span class="me-2 fw-bold">${res.percentage}%</span>
+                            <div class="progress flex-grow-1" style="height: 6px; width: 60px;">
+                                <div class="progress-bar ${res.percentage >= 50 ? 'bg-success' : 'bg-danger'}" 
+                                     style="width: ${res.percentage}%"></div>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge ${res.percentage >= 50 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'} px-3">
+                            ${res.percentage >= 50 ? 'Passed' : 'Failed'}
+                        </span>
+                    </td>
+                    <td class="text-end pe-4">
+                        <a href="result.html?id=${res.id}" class="btn btn-light btn-sm border">Details</a>
+                    </td>
+                </tr>
+            `).join('');
+        }
+    </script>
+</body>
+
+</html>

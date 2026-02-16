@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Leaderboard | Smart Exam Pro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .rank-badge {
+            width: 35px;
+            height: 35px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            font-weight: 800;
+        }
+
+        .rank-1 {
+            background: #ffd700;
+            color: #000;
+        }
+
+        .rank-2 {
+            background: #c0c0c0;
+            color: #000;
+        }
+
+        .rank-3 {
+            background: #cd7f32;
+            color: #fff;
+        }
+    </style>
+</head>
+
+<body class="bg-light">
+
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-3 col-lg-2 sidebar px-0 position-fixed">
+                <div class="px-4 mb-4">
+                    <a class="navbar-brand fs-4" href="index.html">
+                        <i class="fas fa-graduation-cap me-2 text-primary"></i>SMART EXAM
+                    </a>
+                </div>
+                <nav class="nav flex-column">
+                    <a class="sidebar-link" href="student-dashboard.html"><i class="fas fa-th-large"></i>Dashboard</a>
+                    <a class="sidebar-link" href="student-dashboard.html#available"><i
+                            class="fas fa-file-alt"></i>Available Exams</a>
+                    <a class="sidebar-link active" href="leaderboard.html"><i class="fas fa-trophy"></i>Leaderboard</a>
+                    <a class="sidebar-link" href="history.html"><i class="fas fa-history"></i>Result History</a>
+                    <a class="sidebar-link" href="profile.html"><i class="fas fa-user-circle"></i>Profile Settings</a>
+                    <hr class="mx-3">
+                    <a class="sidebar-link text-danger" href="javascript:void(0)" onclick="auth.logout()"><i
+                            class="fas fa-sign-out-alt"></i>Logout</a>
+                </nav>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-md-9 col-lg-10 ms-auto p-4 p-lg-5">
+                <div class="text-center mb-5">
+                    <h2 class="fw-bold">Top Achievers</h2>
+                    <p class="text-muted">Celebrating our best performing students</p>
+                </div>
+
+                <div class="row justify-content-center">
+                    <div class="col-lg-10">
+                        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                            <div class="card-header bg-white border-0 py-4 px-4">
+                                <div class="row align-items-center">
+                                    <div class="col">
+                                        <h5 class="fw-bold mb-0">Global Leaderboard</h5>
+                                    </div>
+                                    <div class="col-auto">
+                                        <select class="form-select form-select-sm" id="examFilter">
+                                            <option value="all">All Exams</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle mb-0">
+                                        <thead class="bg-light">
+                                            <tr>
+                                                <th class="ps-4">Rank</th>
+                                                <th>Student</th>
+                                                <th>Total Exams</th>
+                                                <th>Avg. Score</th>
+                                                <th class="text-end pe-4">Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="leaderboardBody">
+                                            <!-- Dynamic content -->
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/auth.js"></script>
+    <script>
+        auth.checkAccess('student');
+        const results = JSON.parse(localStorage.getItem('exam_system_results')) || [];
+        const exams = JSON.parse(localStorage.getItem('exam_system_exams')) || [];
+
+        // Populate filter
+        const filterEl = document.getElementById('examFilter');
+        exams.forEach(e => {
+            const opt = document.createElement('option');
+            opt.value = e.id;
+            opt.innerText = e.title;
+            filterEl.appendChild(opt);
+        });
+
+        function renderLeaderboard(filterId = 'all') {
+            const filteredResults = filterId === 'all' ? results : results.filter(r => r.examId === filterId);
+
+            const studentStats = {};
+            filteredResults.forEach(r => {
+                if (!studentStats[r.username]) {
+                    studentStats[r.username] = { fullName: r.fullName, totalScore: 0, count: 0, avg: 0 };
+                }
+                studentStats[r.username].totalScore += r.percentage;
+                studentStats[r.username].count += 1;
+            });
+
+            const leaderboard = Object.values(studentStats).map(s => {
+                s.avg = Math.round(s.totalScore / s.count);
+                return s;
+            }).sort((a, b) => b.avg - a.avg);
+
+            const body = document.getElementById('leaderboardBody');
+            if (leaderboard.length === 0) {
+                body.innerHTML = '<tr><td colspan="5" class="text-center py-5 text-muted">No data available yet.</td></tr>';
+                return;
+            }
+
+            body.innerHTML = leaderboard.map((s, idx) => `
+                <tr>
+                    <td class="ps-4">
+                        <div class="rank-badge ${idx < 3 ? 'rank-' + (idx + 1) : 'bg-light text-muted'}">
+                            ${idx + 1}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <img src="https://ui-avatars.com/api/?name=${encodeURIComponent(s.fullName)}&background=random" class="rounded-circle me-3" width="35">
+                            <div class="fw-bold fw-600">${s.fullName}</div>
+                        </div>
+                    </td>
+                    <td>${s.count}</td>
+                    <td><div class="fw-bold text-primary">${s.avg}%</div></td>
+                    <td class="text-end pe-4">
+                        <span class="badge ${s.avg >= 80 ? 'bg-success' : 'bg-info'}">${s.avg >= 80 ? 'Master' : 'Pro'}</span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        filterEl.onchange = (e) => renderLeaderboard(e.target.value);
+        renderLeaderboard();
+    </script>
+</body>
+
+</html>

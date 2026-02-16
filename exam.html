@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ongoing Exam | Smart Exam Pro</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        body {
+            background-color: #f0f2f5;
+        }
+
+        .question-nav-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            margin: 4px;
+            border: 1px solid #ced4da;
+            background: white;
+            font-weight: 600;
+        }
+
+        .question-nav-btn.answered {
+            background-color: #6366f1;
+            color: white;
+            border-color: #6366f1;
+        }
+
+        .question-nav-btn.active {
+            border: 2px solid #1e1b4b;
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+
+<body>
+
+    <nav class="navbar shadow-sm py-3">
+        <div class="container-fluid px-4">
+            <span class="navbar-brand fw-bold text-primary">
+                <i class="fas fa-file-alt me-2"></i><span id="examTitleHeader">Loading Exam...</span>
+            </span>
+            <div class="d-flex align-items-center">
+                <div class="timer-badge me-3" id="timer">00:00</div>
+                <button class="btn btn-danger fw-bold rounded-3" onclick="confirmSubmit()">Submit Exam</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container exam-container py-4">
+        <div class="row">
+            <!-- Question Area -->
+            <div class="col-lg-8">
+                <div class="question-box animate-fade-in" id="questionArea">
+                    <div class="d-flex justify-content-between mb-4">
+                        <span class="badge bg-light text-dark px-3" id="qSubjectBadge">Subject</span>
+                        <span class="text-muted fw-bold">Question <span id="currentQNum">1</span> of <span
+                                id="totalQNum">0</span></span>
+                    </div>
+
+                    <h4 class="fw-bold mb-4" id="questionText">Loading question text...</h4>
+
+                    <div id="optionsContainer">
+                        <!-- Options will be listed here -->
+                    </div>
+
+                    <div class="d-flex justify-content-between mt-5">
+                        <button class="btn btn-light px-4 py-2" id="prevBtn" onclick="navigate('prev')"><i
+                                class="fas fa-arrow-left me-2"></i> Previous</button>
+                        <button class="btn btn-primary px-5 py-2" id="nextBtn" onclick="navigate('next')">Next <i
+                                class="fas fa-arrow-right ms-2"></i></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Side Navigation -->
+            <div class="col-lg-4">
+                <div class="card p-4 border-0 shadow-sm rounded-4">
+                    <h5 class="fw-bold mb-3">Question Navigator</h5>
+                    <div class="d-flex flex-wrap" id="navGrid">
+                        <!-- Navigation grid -->
+                    </div>
+
+                    <hr class="my-4">
+
+                    <div class="mb-3">
+                        <h6 class="fw-bold small text-uppercase text-muted">Instructions</h6>
+                        <ul class="small text-muted ps-3 mb-0">
+                            <li>All questions are compulsory.</li>
+                            <li>Do not refresh the page.</li>
+                            <li>Examination will auto-submit when time ends.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Submit Confirmation Modal -->
+    <div class="modal fade" id="submitModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 p-3 border-0">
+                <div class="text-center py-4">
+                    <div class="bg-primary-subtle text-primary rounded-circle d-inline-block p-4 mb-3">
+                        <i class="fas fa-paper-plane fa-3x"></i>
+                    </div>
+                    <h4 class="fw-bold">Submit Your Exam?</h4>
+                    <p class="text-muted px-4">Once submitted, you won't be able to change your answers. Are you sure
+                        you're finished?</p>
+                    <div class="d-flex justify-content-center gap-2 mt-4">
+                        <button class="btn btn-light px-4" data-bs-dismiss="modal">Go Back</button>
+                        <button class="btn btn-primary px-4" onclick="finalSubmit()">Yes, Submit</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/exam.js"></script>
+    <script>
+        auth.checkAccess('student');
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const examId = urlParams.get('id');
+
+        if (!examId) {
+            window.location.href = 'student-dashboard.html';
+        }
+
+        const engine = new ExamEngine(examId);
+
+        // Initialize UI
+        document.getElementById('examTitleHeader').innerText = engine.examData.title;
+        document.getElementById('totalQNum').innerText = engine.examData.questions.length;
+
+        renderQuestion();
+        renderNav();
+        startTimer();
+
+        // Prevent tab switching / accidental leave
+        window.onbeforeunload = function () {
+            return "Are you sure you want to leave? Your progress may be lost.";
+        };
+
+        function renderQuestion() {
+            const q = engine.getCurrentQuestion();
+            document.getElementById('currentQNum').innerText = engine.currentQuestionIndex + 1;
+            document.getElementById('qSubjectBadge').innerText = q.subject;
+            document.getElementById('questionText').innerText = q.text;
+
+            const optionsHtml = Object.entries(q.options).map(([key, value]) => `
+                <div class="option-btn ${engine.answers[q.id] === key ? 'selected' : ''}" onclick="selectOption('${key}')">
+                    <div class="d-flex align-items-center">
+                        <span class="me-3 fw-bold">${key}.</span>
+                        <span>${value}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('optionsContainer').innerHTML = optionsHtml;
+
+            // Handle buttons
+            document.getElementById('prevBtn').disabled = engine.currentQuestionIndex === 0;
+            const nextBtn = document.getElementById('nextBtn');
+            if (engine.currentQuestionIndex === engine.examData.questions.length - 1) {
+                nextBtn.innerHTML = 'Finish Exam <i class="fas fa-check-circle ms-2"></i>';
+                nextBtn.classList.replace('btn-primary', 'btn-success');
+                nextBtn.onclick = confirmSubmit;
+            } else {
+                nextBtn.innerHTML = 'Next < i class="fas fa-arrow-right ms-2"></i>';
+                nextBtn.classList.replace('btn-success', 'btn-primary');
+                nextBtn.onclick = () => navigate('next');
+            }
+
+            renderNav();
+        }
+
+        function selectOption(key) {
+            engine.saveAnswer(key);
+            renderQuestion();
+        }
+
+        function navigate(dir) {
+            if (dir === 'next') engine.nextQuestion();
+            else engine.prevQuestion();
+            renderQuestion();
+        }
+
+        function renderNav() {
+            const grid = document.getElementById('navGrid');
+            grid.innerHTML = engine.examData.questions.map((q, idx) => `
+                <button class="question-nav-btn ${idx === engine.currentQuestionIndex ? 'active' : ''} ${engine.answers[q.id] ? 'answered' : ''}" 
+                        onclick="goToQ(${idx})">${idx + 1}</button>
+            `).join('');
+        }
+
+        function goToQ(idx) {
+            engine.currentQuestionIndex = idx;
+            renderQuestion();
+        }
+
+        function startTimer() {
+            const timerEl = document.getElementById('timer');
+            engine.timerInterval = setInterval(() => {
+                engine.timeLeft--;
+                timerEl.innerText = engine.formatTime(engine.timeLeft);
+
+                if (engine.timeLeft <= 60) {
+                    timerEl.classList.add('bg-danger');
+                }
+
+                if (engine.timeLeft <= 0) {
+                    clearInterval(engine.timerInterval);
+                    alert('Time is up! Your exam will be submitted automatically.');
+                    finalSubmit();
+                }
+            }, 1000);
+        }
+
+        function confirmSubmit() {
+            const modal = new bootstrap.Modal(document.getElementById('submitModal'));
+            modal.show();
+        }
+
+        function finalSubmit() {
+            window.onbeforeunload = null;
+            const resultId = engine.calculateResult();
+            window.location.href = `result.html?id=${resultId}`;
+        }
+    </script>
+</body>
+
+</html>
